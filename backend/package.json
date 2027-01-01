@@ -1,0 +1,38 @@
+{
+  "name": "@trackmyexpense/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --watch-preserve-output --import tsx src/server.ts",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-reader.mjs",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "CHECKPOINT_DISABLE=1 prisma generate",
+    "db:migrate": "node --import tsx scripts/ensure-database.ts && CHECKPOINT_DISABLE=1 prisma migrate deploy",
+    "db:studio": "CHECKPOINT_DISABLE=1 prisma studio --browser none",
+    "db:seed": "node --import tsx scripts/seed.ts",
+    "reader": "node scripts/build-reader.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@trackmyexpense/shared": "0.1.0",
+    "better-sqlite3": "13.2.0",
+    "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
+    "express": "^5.2.1",
+    "htmlparser2": "^12.0.0",
+    "puppeteer-core": "^26.3.0",
+    "selenium-webdriver": "^4.55.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/selenium-webdriver": "^4.35.7",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.16"
+  }
+}

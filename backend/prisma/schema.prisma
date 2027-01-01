@@ -1,0 +1,557 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model AppMetadata {
+  key   String @id
+  value String
+}
+
+enum OrderStatus {
+  UNKNOWN
+  PLACED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum FulfilmentStatus {
+  UNKNOWN
+  PENDING
+  PARTIAL
+  DELIVERED
+  OUT_OF_STOCK
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  UNKNOWN
+  PENDING
+  IN_TRANSIT
+  DELIVERED
+  PARTIAL
+  CANCELLED
+}
+
+enum ReconciliationStatus {
+  UNKNOWN
+  MATCHED
+  REVIEW
+}
+
+enum AdjustmentType {
+  MRP_DISCOUNT
+  COUPON_DISCOUNT
+  DELIVERY_FEE
+  HANDLING_FEE
+  PLATFORM_FEE
+  SMALL_ORDER_FEE
+  RAIN_FEE
+  TAX
+  PACKAGING_FEE
+  CONVENIENCE_FEE
+  REWARD_REDEMPTION
+  DELIVERY_FEE_WAIVER
+  HANDLING_FEE_WAIVER
+  OTHER
+}
+
+enum PaymentStatus {
+  UNKNOWN
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  UNKNOWN
+  UPI
+  CARD
+  CASH
+  WALLET
+  NET_BANKING
+  OTHER
+}
+
+enum InformationSource {
+  UNKNOWN
+  MERCHANT_ORDER
+  MERCHANT_RECEIPT
+  PAYMENT_PROVIDER
+  BANK_STATEMENT
+}
+
+enum RefundStatus {
+  UNKNOWN
+  EXPECTED
+  INITIATED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum RewardDirection {
+  EARNED
+  REDEEMED
+}
+
+enum MeasurementDimension {
+  WEIGHT
+  VOLUME
+  COUNT
+}
+
+enum Unit {
+  G
+  KG
+  ML
+  L
+  PCS
+}
+
+enum ClassificationSource {
+  MANUAL
+  AI
+}
+
+enum SyncStatus {
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+enum IssueSeverity {
+  INFO
+  WARNING
+  ERROR
+}
+
+enum IssueType {
+  INCOMPLETE_SNAPSHOT
+  IDENTITY_CONFLICT
+  INVALID_SOURCE
+  RECONCILIATION
+  PERSISTENCE_ERROR
+  SOURCE_UNAVAILABLE
+}
+
+enum ResolutionStatus {
+  OPEN
+  RESOLVED
+}
+
+model Merchant {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  displayName String
+  websiteUrl  String
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orders   Order[]
+  products Product[]
+  rewards  RewardTransaction[]
+  syncRuns SyncRun[]
+}
+
+model Order {
+  receipts                  ImportReceipt[]
+  id                        String               @id @default(cuid())
+  merchantId                String
+  externalOrderId           String
+  externalReference         String?
+  sourceUrl                 String?
+  placedAt                  DateTime
+  sourceTimezone            String
+  status                    OrderStatus          @default(UNKNOWN)
+  fulfilmentStatus          FulfilmentStatus     @default(UNKNOWN)
+  currency                  String               @default("INR")
+  listedPaise               BigInt?
+  // Keep reported figures independent of recalculated line and ledger totals.
+  sourceMerchandisePaise    BigInt?
+  sourceDeliveredPaise      BigInt?
+  sourceDiscountsPaise      BigInt?
+  sourceChargesPaise        BigInt?
+  merchandiseSubtotalPaise  BigInt?
+  deliveredMerchandisePaise BigInt?
+  totalDiscountsPaise       BigInt?
+  additionalChargesPaise    BigInt?
+  confirmedPaidPaise        BigInt?
+  expectedRefundPaise       BigInt?
+  confirmedRefundedPaise    BigInt?
+  reconciliationStatus      ReconciliationStatus @default(UNKNOWN)
+  snapshotComplete          Boolean              @default(false)
+  firstImportedAt           DateTime             @default(now())
+  lastSyncedAt              DateTime
+  createdAt                 DateTime             @default(now())
+  updatedAt                 DateTime             @updatedAt
+
+  merchant    Merchant            @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  shipments   Shipment[]
+  items       OrderItem[]
+  adjustments OrderAdjustment[]
+  payments    Payment[]
+  refunds     Refund[]
+  rewards     RewardTransaction[]
+  issues      SyncIssue[]
+
+  @@unique([merchantId, externalOrderId])
+  @@unique([merchantId, id])
+  @@index([placedAt])
+  @@index([merchantId, placedAt])
+  @@index([status, placedAt])
+  @@index([reconciliationStatus])
+}
+
+model Shipment {
+  id                 String         @id @default(cuid())
+  orderId            String
+  externalShipmentId String?
+  sequence           Int
+  status             ShipmentStatus @default(UNKNOWN)
+  deliveryType       String?
+  deliveredAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  order Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+
+  @@unique([orderId, sequence])
+  @@unique([orderId, externalShipmentId])
+  @@unique([orderId, id])
+}
+
+model OrderItem {
+  id                 String           @id @default(cuid())
+  orderId            String
+  merchantId         String
+  shipmentId         String?
+  productId          String
+  sourceKey          String
+  externalLineId     String?
+  productName        String
+  packText           String?
+  quantityText       String?
+  packsOrdered       Int?
+  packsDelivered     Int?
+  packsRefunded      Int?
+  unitMrpPaise       BigInt?
+  lineMrpPaise       BigInt?
+  unitPricePaise     BigInt?
+  linePurchasePaise  BigInt?
+  deliveredLinePaise BigInt?
+  discountPaise      BigInt?
+  fulfilmentStatus   FulfilmentStatus @default(UNKNOWN)
+  isPromotional      Boolean          @default(false)
+  isFree             Boolean          @default(false)
+  isFlyer            Boolean          @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  order       Order             @relation(fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict)
+  shipment    Shipment?         @relation(fields: [orderId, shipmentId], references: [orderId, id], onDelete: Restrict)
+  product     Product           @relation(fields: [merchantId, productId], references: [merchantId, id], onDelete: Restrict)
+  adjustments OrderAdjustment[]
+  refunds     Refund[]
+
+  @@unique([orderId, sourceKey])
+  @@unique([orderId, externalLineId])
+  @@unique([orderId, id])
+  @@index([productId, orderId])
+  @@index([shipmentId])
+}
+
+model Product {
+  job                     ClassificationJob?
+  id                      String                @id @default(cuid())
+  merchantId              String
+  externalProductId       String?
+  fallbackKey             String
+  originalName            String
+  normalisedName          String
+  brandId                 String?
+  familyId                String?
+  currentClassificationId String?               @unique
+  variant                 String?
+  packText                String?
+  packQuantityMicros      BigInt?
+  unit                    Unit?
+  dimension               MeasurementDimension?
+  imageUrl                String?
+  productUrl              String?
+  isPromotional           Boolean               @default(false)
+  firstSeenAt             DateTime
+  lastSeenAt              DateTime
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  merchant              Merchant                @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  brand                 Brand?                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  family                ProductFamily?          @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  currentClassification ProductClassification?  @relation("Current", fields: [currentClassificationId], references: [id], onDelete: Restrict)
+  classifications       ProductClassification[] @relation("History")
+  items                 OrderItem[]
+
+  @@unique([merchantId, externalProductId])
+  @@unique([merchantId, fallbackKey])
+  @@unique([merchantId, id])
+  @@index([familyId])
+  @@index([brandId])
+  @@index([merchantId, currentClassificationId])
+}
+
+model ProductFamily {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  displayName   String
+  categoryId    String
+  description   String?
+  preferredUnit Unit?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  category        Category                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products        Product[]
+  classifications ProductClassification[]
+
+  @@unique([id, categoryId])
+  @@index([categoryId])
+}
+
+model Brand {
+  id             String   @id @default(cuid())
+  displayName    String
+  normalisedName String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  products        Product[]
+  classifications ProductClassification[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  displayName String
+  description String?
+  icon        String
+  colour      String
+  parentId    String?
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent          Category?               @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children        Category[]              @relation("CategoryTree")
+  families        ProductFamily[]
+  classifications ProductClassification[]
+
+  @@index([parentId, sortOrder])
+}
+
+model OrderAdjustment {
+  id                    String         @id @default(cuid())
+  orderId               String
+  orderItemId           String?
+  type                  AdjustmentType
+  description           String?
+  amountPaise           BigInt?
+  includedInMerchandise Boolean?
+  includedInOrderTotal  Boolean?
+  sourceKey             String
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  order Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  item  OrderItem? @relation(fields: [orderId, orderItemId], references: [orderId, id], onDelete: Restrict)
+
+  @@unique([orderId, sourceKey])
+  @@index([orderItemId])
+}
+
+model Payment {
+  id                   String               @id @default(cuid())
+  orderId              String
+  externalPaymentId    String?
+  sourceKey            String
+  provider             String?
+  method               PaymentMethod        @default(UNKNOWN)
+  amountPaise          BigInt?
+  currency             String               @default("INR")
+  paidAt               DateTime?
+  status               PaymentStatus        @default(UNKNOWN)
+  source               InformationSource
+  reconciliationStatus ReconciliationStatus @default(UNKNOWN)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, externalPaymentId])
+  @@unique([orderId, sourceKey])
+  @@index([reconciliationStatus])
+}
+
+model Refund {
+  id               String            @id @default(cuid())
+  orderId          String
+  orderItemId      String?
+  externalRefundId String?
+  sourceKey        String
+  expectedPaise    BigInt?
+  confirmedPaise   BigInt?
+  status           RefundStatus      @default(UNKNOWN)
+  reason           String?
+  initiatedAt      DateTime?
+  completedAt      DateTime?
+  source           InformationSource
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  order Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  item  OrderItem? @relation(fields: [orderId, orderItemId], references: [orderId, id], onDelete: Restrict)
+
+  @@unique([orderId, externalRefundId])
+  @@unique([orderId, sourceKey])
+  @@index([status, initiatedAt])
+  @@index([orderItemId])
+}
+
+model RewardTransaction {
+  id              String          @id @default(cuid())
+  merchantId      String
+  orderId         String
+  type            String
+  direction       RewardDirection
+  quantityMicros  BigInt
+  equivalentPaise BigInt?
+  sourceKey       String
+  transactedAt    DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  order    Order    @relation(fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict)
+
+  @@unique([orderId, sourceKey])
+  @@index([merchantId, transactedAt])
+}
+
+model ProductClassification {
+  variant        String?
+  productType    String?
+  promotional    Boolean?
+  id             String               @id @default(cuid())
+  productId      String
+  categoryId     String
+  familyId       String?
+  brandId        String?
+  source         ClassificationSource
+  modelName      String?
+  confidence     Float?
+  manualOverride Boolean
+  classifiedAt   DateTime
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  product    Product        @relation("History", fields: [productId], references: [id], onDelete: Restrict)
+  currentFor Product?       @relation("Current")
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  family     ProductFamily? @relation(fields: [familyId, categoryId], references: [id, categoryId], onDelete: Restrict, onUpdate: Restrict)
+  brand      Brand?         @relation(fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@index([productId, classifiedAt])
+  @@index([categoryId])
+  @@index([familyId])
+  @@index([brandId])
+}
+
+model SyncRun {
+  cancelled                      Boolean    @default(false)
+  id                             String     @id @default(cuid())
+  merchantId                     String
+  startedAt                      DateTime   @default(now())
+  completedAt                    DateTime?
+  requestedCutoff                String
+  status                         SyncStatus @default(RUNNING)
+  ordersDiscovered               Int        @default(0)
+  ordersImported                 Int        @default(0)
+  ordersUpdated                  Int        @default(0)
+  ordersSkipped                  Int        @default(0)
+  ordersFailed                   Int        @default(0)
+  productsDiscovered             Int        @default(0)
+  productsAwaitingClassification Int        @default(0)
+  errorSummary                   String?
+
+  merchant Merchant    @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  issues   SyncIssue[]
+
+  @@unique([merchantId, id])
+  @@index([merchantId, startedAt])
+}
+
+model SyncIssue {
+  id          String           @id @default(cuid())
+  merchantId  String
+  syncRunId   String
+  orderId     String?
+  type        IssueType
+  severity    IssueSeverity
+  description String
+  resolution  ResolutionStatus @default(OPEN)
+  createdAt   DateTime         @default(now())
+  resolvedAt  DateTime?
+
+  run   SyncRun @relation(fields: [merchantId, syncRunId], references: [merchantId, id], onDelete: Restrict)
+  order Order?  @relation(fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict)
+
+  @@index([syncRunId, resolution])
+  @@index([orderId])
+}
+
+model ImportReceipt {
+  digest     String   @id
+  orderId    String
+  importedAt DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
+
+enum JobState {
+  WAITING
+  RUNNING
+  FAILED
+  DONE
+}
+
+model ClassificationJob {
+  productId   String   @id
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  state       JobState @default(WAITING)
+  attempts    Int      @default(0)
+  bypassCache Boolean  @default(false)
+  error       String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([state, updatedAt])
+}
+
+model ClassificationCache {
+  key       String   @id
+  result    String
+  updatedAt DateTime @updatedAt
+}

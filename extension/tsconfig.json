@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["chrome"],
+    "module": "ESNext",
+    "moduleDetection": "legacy",
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TrackMyExpense",
+  "version": "1.1.7",
+  "description": "Sync visible Zepto orders to a paired TrackMyExpense tab on this Mac.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://www.zepto.com/*", "https://zepto.com/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "TrackMyExpense", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*"],
+      "include_globs": ["http://localhost:3000/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

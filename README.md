@@ -110,14 +110,16 @@ Reloading the app tab clears pairing. After an extension update, reload it in `c
 
 The date picker applies across the app. **Last 6 full months** and **Last 3 full months** cover completed calendar months. **Last 90 days** includes today. Dates use India time (`Asia/Kolkata`) and include both endpoints. See the [user guide](docs/user-guide.md) for a walkthrough.
 
-| Page                                           | What you can do                                                                                                                                              |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Dashboard](http://localhost:3000/dashboard)   | Compare daily, weekly or monthly spending, see category shares and open recent orders.                                                                       |
-| [Orders](http://localhost:3000/orders)         | Search by product or order ID and inspect individual shipments, partial deliveries, cancellations and refunds.                                               |
-| [Products](http://localhost:3000/products)     | Compare unit prices and quantities across product families. Choose **Edit icon** on a product to use an emoji or a local PNG, JPEG or WebP image up to 5 MB. |
-| [Categories](http://localhost:3000/categories) | Create a category with a name, colour and icon. Correct a product’s category, family or brand, and merge or archive categories.                              |
-| [Reports](http://localhost:3000/reports)       | Preview and export a local A4 PDF. Choose any of **Spending overview**, **Category breakdown**, **Top products** and **Purchase quantities**.                |
-| [Settings](http://localhost:3000/settings)     | Set preferences, manage local AI, review sync history and back up or restore your database.                                                                  |
+| Page                                           | What you can do                                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Dashboard](http://localhost:3000/dashboard)   | Compare daily, weekly or monthly spending, see category shares and open recent orders.                                                            |
+| [Orders](http://localhost:3000/orders)         | Search by product or order ID and inspect individual shipments, partial deliveries, cancellations and refunds.                                    |
+| [Products](http://localhost:3000/products)     | Compare unit prices and quantities. Use **Edit family icon** or **Edit icon** to give a family or product its own image or emoji.                 |
+| [Categories](http://localhost:3000/categories) | Create or edit categories with a built-in icon or your own image. Correct a product’s category, family or brand, and merge or archive categories. |
+| [Reports](http://localhost:3000/reports)       | Preview and export a local A4 PDF. Choose any of **Spending overview**, **Category breakdown**, **Top products** and **Purchase quantities**.     |
+| [Settings](http://localhost:3000/settings)     | Set preferences, manage local AI, review sync history and back up or restore your database.                                                       |
+
+For custom icons, choose **Upload image** and select a PNG, JPEG or WebP file up to 5 MB. Check the preview and save. TrackMyExpense stores a 128 × 128 thumbnail in the local database. Your original file stays on your Mac.
 
 ### Why totals can differ
 

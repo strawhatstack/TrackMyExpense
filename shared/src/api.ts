@@ -9,15 +9,13 @@ export const productEmojiSchema = z
   .trim()
   .max(48)
   .regex(new RegExp('^(?:\\p{RGI_Emoji}|\\p{Extended_Pictographic})$', 'v'));
-export const productIconSchema = z.union([
-  productEmojiSchema,
-  z
-    .string()
-    .min(100)
-    .max(96000)
-    .startsWith(PRODUCT_ICON_PREFIX)
-    .refine((value) => z.base64().safeParse(value.slice(PRODUCT_ICON_PREFIX.length)).success),
-]);
+export const iconImageSchema = z
+  .string()
+  .min(100)
+  .max(96000)
+  .startsWith(PRODUCT_ICON_PREFIX)
+  .refine((value) => z.base64().safeParse(value.slice(PRODUCT_ICON_PREFIX.length)).success);
+export const productIconSchema = z.union([productEmojiSchema, iconImageSchema]);
 export const productIconSettingSchema = z.strictObject({ icon: productIconSchema.nullable() });
 export type ProductIconSetting = z.infer<typeof productIconSettingSchema>;
 
@@ -57,10 +55,15 @@ export const categorySchema = z.strictObject({
   colour: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   icon: z.string().regex(/^[a-z-]{2,32}$/),
 });
+export const categoryInputSchema = categorySchema.extend({
+  // Omit to keep the existing image, or send null to restore the built-in icon.
+  image: iconImageSchema.nullable().optional(),
+});
 export type Category = z.infer<typeof categorySchema> & {
   id: string;
   code: string;
   active: boolean;
+  hasImage?: boolean;
 };
 export interface MerchantInfo {
   id: string;

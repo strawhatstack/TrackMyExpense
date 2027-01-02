@@ -48,7 +48,10 @@ function ProductView({ id }: { id: string }) {
             <section className="panel stack">
               <div className="flexrow wrap">
                 <h2>{d.name}</h2>
-                <ProductIconButton products={d.products} />
+                <ProductIconButton
+                  products={d.products}
+                  family={id.startsWith('family-') ? { id, name: d.name } : undefined}
+                />
                 <Link className="pill" to={'/categories/' + d.categoryId}>
                   {categories.find((c) => c.id === d.categoryId)?.displayName ?? 'Unclassified'}
                 </Link>
@@ -65,7 +68,8 @@ function ProductView({ id }: { id: string }) {
                 <div className="productInfo">
                   <ProductThumbnail
                     name={d.name}
-                    productId={d.products.length === 1 ? d.products[0]?.id : undefined}
+                    productId={id}
+                    fallbackProductId={d.products.length === 1 ? d.products[0]?.id : undefined}
                   />
                   <div className="stack">
                     <div className="stat">
@@ -256,7 +260,11 @@ export default function Products() {
                     className={'selectable productRow ' + (selected === p.id ? 'selected' : '')}
                     to={'/products/' + p.id}
                   >
-                    <ProductThumbnail name={p.name} productId={p.iconProductId} />
+                    <ProductThumbnail
+                      name={p.name}
+                      productId={p.id}
+                      fallbackProductId={p.iconProductId}
+                    />
                     <strong>{p.name}</strong>
                     <ChevronRight />
                   </Link>

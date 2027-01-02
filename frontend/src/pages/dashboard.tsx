@@ -206,7 +206,7 @@ export default function DashboardPage() {
                 {d.frequent.length ? (
                   d.frequent.map((p) => (
                     <Link className="entry" key={p.id} to={'/products/' + p.id}>
-                      <ProductThumbnail name={p.name} productId={p.iconProductId} />
+                      <ProductThumbnail name={p.name} productId={p.id} />
                       <strong>{p.name}</strong>
                       <span>
                         {p.orders} {p.orders === 1 ? 'order' : 'orders'}

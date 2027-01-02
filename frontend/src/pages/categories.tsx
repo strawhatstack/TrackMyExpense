@@ -70,7 +70,8 @@ function Breakdown({ row, edit }: { row: Ranked; edit: (category: Category) => v
                   <Link key={r.id} className="breakdown" to={'/products/' + r.id}>
                     <ProductThumbnail
                       name={r.name}
-                      productId={'orders' in r ? r.iconProductId : r.id}
+                      productId={r.id}
+                      fallbackProductId={'orders' in r ? r.iconProductId : undefined}
                     />
                     <strong>{r.name}</strong>
                     <span>

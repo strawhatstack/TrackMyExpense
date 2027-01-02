@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  categorySchema,
+  categoryInputSchema,
+  iconImageSchema,
   preferencesSchema,
   PRODUCT_ICON_PREFIX,
   PRODUCT_ICON_SIZE,
@@ -33,6 +34,7 @@ import {
 } from '../services/classify.js';
 import {
   workspace,
+  categoryIconPrefix,
   productIconPrefix,
   id,
   whereRange,
@@ -194,25 +196,45 @@ function validThumbnail(icon: string) {
     bytes.subarray(-12).toString('hex') === '0000000049454e44ae426082'
   );
 }
-ledger.get('/products/:id/icon', async (req, res) => {
-  const key = productIconPrefix + id.parse(req.params.id);
+async function readIcon(key: string, schema: z.ZodType<string>) {
   const row = await db.appMetadata.findUnique({ where: { key } });
-  const icon = productIconSchema.refine(validThumbnail).safeParse(row?.value);
-  res.json({ icon: icon.success ? icon.data : null });
-});
-ledger.patch('/products/:id/icon', async (req, res) => {
-  const productId = id.parse(req.params.id);
-  const key = productIconPrefix + productId;
-  const { icon } = productIconSettingSchema.parse(req.body);
+  const icon = schema.refine(validThumbnail).safeParse(row?.value);
+  return { icon: icon.success ? icon.data : null };
+}
+async function storeIcon(
+  tx: Pick<Prisma.TransactionClient, 'appMetadata'>,
+  key: string,
+  icon: string | null | undefined,
+) {
+  if (icon === undefined) return;
   if (icon !== null && !validThumbnail(icon)) throw new LocalError('Invalid icon image.', 400);
-  await db.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true } });
-  if (icon === null) await db.appMetadata.deleteMany({ where: { key } });
+  if (icon === null) await tx.appMetadata.deleteMany({ where: { key } });
   else
-    await db.appMetadata.upsert({
+    await tx.appMetadata.upsert({
       where: { key },
       create: { key, value: icon },
       update: { value: icon },
     });
+}
+ledger.get('/categories/:id/icon', async (req, res) => {
+  res.json(await readIcon(categoryIconPrefix + id.parse(req.params.id), iconImageSchema));
+});
+ledger.get('/products/:id/icon', async (req, res) => {
+  res.json(await readIcon(productIconPrefix + id.parse(req.params.id), productIconSchema));
+});
+ledger.patch('/products/:id/icon', async (req, res) => {
+  const productId = id.parse(req.params.id);
+  const { icon } = productIconSettingSchema.parse(req.body);
+  // Keep the family prefix from the product detail route, even for a single member.
+  if (productId.startsWith('family-')) {
+    await db.productFamily.findUniqueOrThrow({
+      where: { id: productId.slice('family-'.length) },
+      select: { id: true },
+    });
+  } else {
+    await db.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true } });
+  }
+  await storeIcon(db, productIconPrefix + productId, icon);
   res.json({ icon });
 });
 ledger.get(['/products', '/product-families'], async (req, res) => {
@@ -306,25 +328,35 @@ ledger.get('/categories/:id', async (req, res) => {
   });
 });
 ledger.post('/categories', async (req, res) => {
-  const data = categorySchema.parse(req.body);
+  const { image, ...data } = categoryInputSchema.parse(req.body);
   if (await db.category.findFirst({ where: { displayName: data.displayName } }))
     throw new LocalError('That category name already exists.');
   res.json(
-    await db.category.create({
-      data: {
-        ...data,
-        code: 'custom-' + crypto.randomUUID(),
-        sortOrder: ((await db.category.count()) + 1) * 10,
-      },
+    await db.$transaction(async (tx) => {
+      const category = await tx.category.create({
+        data: {
+          ...data,
+          code: 'custom-' + crypto.randomUUID(),
+          sortOrder: ((await tx.category.count()) + 1) * 10,
+        },
+      });
+      await storeIcon(tx, categoryIconPrefix + category.id, image);
+      return category;
     }),
   );
 });
 ledger.patch('/categories/:id', async (req, res) => {
   const key = id.parse(req.params.id),
-    data = categorySchema.parse(req.body);
+    { image, ...data } = categoryInputSchema.parse(req.body);
   if (await db.category.findFirst({ where: { displayName: data.displayName, id: { not: key } } }))
     throw new LocalError('That category name already exists.');
-  res.json(await db.category.update({ where: { id: key, active: true }, data }));
+  res.json(
+    await db.$transaction(async (tx) => {
+      const category = await tx.category.update({ where: { id: key, active: true }, data });
+      await storeIcon(tx, categoryIconPrefix + key, image);
+      return category;
+    }),
+  );
 });
 ledger.post('/categories/:id/archive', async (req, res) => {
   const categoryId = id.parse(req.params.id);

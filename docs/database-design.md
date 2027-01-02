@@ -6,7 +6,7 @@ TrackMyExpense uses the existing Prisma 7 client and better-sqlite3 adapter in `
 
 The additive migration `20261228211600_local_workspace` preserves the previous two migrations. `AppMetadata` stores a validated JSON preferences record. `ImportReceipt` records a unique digest of a normalised order version and its order ID within the same transaction. `ClassificationJob` holds one resumable state per product. `ClassificationCache` separates model output keys from remembered correction keys. The current classification can include a variant, product type and promotional assessment. Cancelled runs use a dedicated flag so partial writes remain visible.
 
-Custom product icons use one optional `AppMetadata` entry per product, keyed by `product-icon:` followed by the product ID. The value is a single emoji or a 128 × 128 PNG data URL. Local database backups include these overrides. Resetting an icon removes its entry and leaves product and order data intact.
+Custom icons use optional `AppMetadata` entries. Products use `product-icon:<productId>` and families use `product-icon:family-<familyId>`, matching the IDs in the Products view. Each can store one emoji or a 128 × 128 PNG data URL. Categories use `category-icon:<categoryId>` for a PNG thumbnail and keep the built-in icon in `Category.icon`. Category edits and image changes save together in a transaction. Local database backups include the overrides. Resetting an icon removes only its entry.
 
 ## Relationships
 

@@ -129,17 +129,20 @@ export function ConfirmationDialog({
   children,
   submit,
   action,
+  disabled = false,
 }: {
   heading: string;
   close: () => void;
   children: ReactNode;
   submit: () => Promise<void>;
   action: string;
+  disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   async function confirm(e: FormEvent) {
     e.preventDefault();
+    if (disabled || busy) return;
     setBusy(true);
     try {
       await submit();
@@ -163,7 +166,7 @@ export function ConfirmationDialog({
           <button type="button" className="btn" disabled={busy} onClick={close}>
             Cancel
           </button>
-          <button disabled={busy} className="btn primary">
+          <button disabled={busy || disabled} className="btn primary">
             {busy ? 'Working…' : action}
           </button>
         </div>

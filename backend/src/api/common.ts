@@ -61,11 +61,14 @@ export async function preferences() {
   return preferencesSchema.parse(row ? JSON.parse(row.value) : {});
 }
 export const productIconPrefix = 'product-icon:';
+export const categoryIconPrefix = 'category-icon:';
 export async function workspace() {
   const [settings, icons, categories, merchants, latest] = await Promise.all([
     preferences(),
     db.appMetadata.findMany({
-      where: { key: { startsWith: productIconPrefix } },
+      where: {
+        OR: [productIconPrefix, categoryIconPrefix].map((startsWith) => ({ key: { startsWith } })),
+      },
       select: { key: true },
     }),
     db.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { displayName: 'asc' }] }),
@@ -79,10 +82,16 @@ export async function workspace() {
       orderBy: { completedAt: 'desc' },
     }),
   ]);
+  const keys = new Set(icons.map(({ key }) => key));
   return {
     preferences: settings,
-    productIconIds: icons.map(({ key }) => key.slice(productIconPrefix.length)),
-    categories,
+    productIconIds: icons
+      .filter(({ key }) => key.startsWith(productIconPrefix))
+      .map(({ key }) => key.slice(productIconPrefix.length)),
+    categories: categories.map((category) => ({
+      ...category,
+      hasImage: keys.has(categoryIconPrefix + category.id),
+    })),
     merchants,
     lastSync: latest?.completedAt ?? null,
   };

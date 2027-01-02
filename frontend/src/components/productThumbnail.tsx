@@ -51,14 +51,18 @@ function CustomThumbnail({ name, productId }: { name: string; productId: string 
   return <IconPreview name={name} icon={data?.icon} />;
 }
 
-export function ProductThumbnail({ name, productId }: { name: string; productId?: string }) {
-  const { preferences, productIconIds } = useSpace();
-  if (!preferences.thumbnails) return null;
-  return productId && productIconIds.includes(productId) ? (
-    <CustomThumbnail name={name} productId={productId} />
-  ) : (
-    <IconPreview name={name} />
-  );
+type IconProps = { name: string; productId: string; fallbackProductId?: string };
+
+export function ProductThumbnail(props: IconProps) {
+  const { preferences } = useSpace();
+  return preferences.thumbnails ? <SavedIcon {...props} /> : null;
+}
+
+export function SavedIcon({ name, productId, fallbackProductId }: IconProps) {
+  const { productIconIds } = useSpace();
+  // A single-product family can still show its member's icon until it has its own.
+  const id = [productId, fallbackProductId].find((key) => key && productIconIds.includes(key));
+  return id ? <CustomThumbnail name={name} productId={id} /> : <IconPreview name={name} />;
 }
 
 export function IconPreview({ name, icon }: { name: string; icon?: string | null }) {

@@ -21,9 +21,10 @@ import {
   Tags,
   type LucideIcon,
 } from 'lucide-react';
-import { categorySchema, type Category } from '@trackmyexpense/shared';
-import { useSpace, refresh, request, title } from '@/lib/api';
+import { categorySchema, PRODUCT_ICON_PREFIX, type Category } from '@trackmyexpense/shared';
+import { client, useData, useSpace, refresh, request, title } from '@/lib/api';
 import { ConfirmationDialog, FilterDropdown } from '@/components/common';
+import { IconUpload } from '@/components/iconUpload';
 
 const icons: Record<string, LucideIcon> = {
   milk: Milk,
@@ -45,15 +46,41 @@ const icons: Record<string, LucideIcon> = {
   'heart-pulse': HeartPulse,
   shapes: Shapes,
 };
-export function CategoryIcon({ category }: { category?: Category }) {
-  const Icon = icons[category?.icon ?? ''] ?? Tags,
-    colour = category?.colour ?? '#778399';
+const imagePath = (id: string) => 'categories/' + encodeURIComponent(id) + '/icon';
+
+function useCategoryImage(category?: Category) {
+  const { data } = useData<{ icon: string | null }>(
+    imagePath(category?.id ?? ''),
+    {},
+    !!category?.hasImage,
+  );
+  return category?.hasImage ? (data?.icon ?? null) : null;
+}
+
+function CategoryBadge({
+  icon,
+  colour,
+  image,
+}: Pick<Category, 'icon' | 'colour'> & { image: string | null }) {
+  const Icon = icons[icon] ?? Tags;
   return (
-    <span className="catIcon" style={{ color: colour, background: colour + '19' }}>
-      <Icon />
+    <span aria-hidden className="catIcon" style={{ color: colour, background: colour + '19' }}>
+      {image?.startsWith(PRODUCT_ICON_PREFIX) ? <img src={image} alt="" /> : <Icon />}
     </span>
   );
 }
+
+export function CategoryIcon({ category }: { category?: Category }) {
+  const image = useCategoryImage(category);
+  return (
+    <CategoryBadge
+      icon={category?.icon ?? ''}
+      colour={category?.colour ?? '#778399'}
+      image={image}
+    />
+  );
+}
+
 export function CategoryEditor({
   cat,
   close,
@@ -64,6 +91,10 @@ export function CategoryEditor({
   onSaved: (categoryId: string) => void;
 }) {
   const { categories } = useSpace();
+  const savedImage = useCategoryImage(cat);
+  const [image, setImage] = useState<string | null>();
+  const [uploading, setUploading] = useState(false);
+  const preview = image === undefined ? savedImage : image;
   const [name, rename] = useState(cat?.displayName ?? ''),
     [colour, paint] = useState(cat?.colour ?? '#7133f6'),
     [icon, select] = useState(cat?.icon ?? 'shapes');
@@ -75,6 +106,7 @@ export function CategoryEditor({
     <ConfirmationDialog
       heading={heading}
       close={close}
+      disabled={uploading}
       action={mode === 'edit' ? 'Save category' : heading}
       submit={async () => {
         const path = cat ? 'categories/' + cat.id : 'categories';
@@ -87,10 +119,11 @@ export function CategoryEditor({
             );
           const result = await request<Category>(
             path,
-            { displayName: displayName.data, colour, icon },
+            { displayName: displayName.data, colour, icon, image },
             cat ? 'PATCH' : 'POST',
           );
           selected = result.id;
+          if (image !== undefined) client.setQueryData([imagePath(selected), {}], { icon: image });
         } else {
           await request(path + '/' + mode, mode === 'merge' ? { target } : {});
         }
@@ -104,16 +137,32 @@ export function CategoryEditor({
             Category name
             <input required value={name} maxLength={48} onChange={(e) => rename(e.target.value)} />
           </label>
+          <div className="flexrow iconPreview">
+            <CategoryBadge icon={icon} colour={colour} image={preview} />
+            <div>
+              <h3>{name.trim() || 'Category icon'}</h3>
+              <small>{preview ? 'Custom image' : 'Built-in icon'}</small>
+            </div>
+          </div>
+          <IconUpload
+            value={preview}
+            change={setImage}
+            busy={uploading}
+            setBusy={setUploading}
+            resetLabel="Use built-in icon"
+          />
           <div className="pair">
-            <label>
-              Icon
-              <FilterDropdown
-                label="Icon"
-                value={icon}
-                options={Object.keys(icons)}
-                change={select}
-              />
-            </label>
+            {!preview && (
+              <label>
+                Icon
+                <FilterDropdown
+                  label="Icon"
+                  value={icon}
+                  options={Object.keys(icons)}
+                  change={select}
+                />
+              </label>
+            )}
             <label>
               Colour
               <input type="color" value={colour} onChange={(e) => paint(e.target.value)} />
@@ -121,10 +170,20 @@ export function CategoryEditor({
           </div>
           {cat && (
             <div className="between">
-              <button type="button" className="link" onClick={() => action('merge')}>
+              <button
+                type="button"
+                className="link"
+                disabled={uploading}
+                onClick={() => action('merge')}
+              >
                 Merge into another category
               </button>
-              <button type="button" className="link" onClick={() => action('archive')}>
+              <button
+                type="button"
+                className="link"
+                disabled={uploading}
+                onClick={() => action('archive')}
+              >
                 Archive unused category
               </button>
             </div>
